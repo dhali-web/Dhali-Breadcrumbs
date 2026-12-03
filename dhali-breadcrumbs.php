@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Dhali Breadcrumbs
- * Description:       Example block scaffolded with Create Block tool.
- * Version:           0.1.2
+ * Description:       Context-aware breadcrumb navigation for pages, posts and archives.
+ * Version:           0.1.3
  * Requires at least: 6.8
  * Requires PHP:      7.4
  * Author:            The WordPress Contributors

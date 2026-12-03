@@ -35,6 +35,18 @@ The Site Editor preview may still differ from the frontend on archives.
 Two attributes control the separator: `crumbsSeparator` (default `>`)
 and `separatorSpacing` (default `6`, in pixels).
 
+### Optional parent breadcrumb (single content)
+
+In the block inspector, choose **Automatic (post type archive)** (the
+existing default), **Custom parent link**, or **None**. Custom mode
+replaces the optional post type archive crumb with a label and an HTTP(S)
+URL or root-relative path. Invalid or incomplete custom values fall back
+to automatic behavior. None hides only that optional crumb; taxonomy
+terms and hierarchical ancestors remain unchanged. The settings have no
+effect on archive pages or the homepage. Configure the block on a
+post-type-specific template to avoid applying the same parent to unrelated
+content. A template editor preview is illustrative, not the live query.
+
 ## ⚠️ Requires per-site configuration — hardcoded taxonomy slug
 
 `src/dhali-breadcrumbs/render.php` has a taxonomy slug hardcoded, with a

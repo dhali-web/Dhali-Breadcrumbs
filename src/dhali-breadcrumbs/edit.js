@@ -1,137 +1,115 @@
-/**
- * Retrieves the translation of text.
- *
- * @see https://developer.wordpress.org/block-editor/reference-guides/packages/packages-i18n/
- */
 import { __ } from "@wordpress/i18n";
-
-/**
- * React hook that is used to mark the block wrapper element.
- * It provides all the necessary props like the class name.
- *
- * @see https://developer.wordpress.org/block-editor/reference-guides/packages/packages-block-editor/#useblockprops
- */
 import { useSelect } from "@wordpress/data";
 import { useBlockProps, InspectorControls } from "@wordpress/block-editor";
-import { TextControl, PanelBody, RangeControl } from "@wordpress/components";
-
-/**
- * Lets webpack process CSS, SASS or SCSS files referenced in JavaScript files.
- * Those files can contain any CSS code that gets applied to the editor.
- *
- * @see https://www.npmjs.com/package/@wordpress/scripts#using-css
- */
+import { TextControl, PanelBody, RangeControl, SelectControl } from "@wordpress/components";
 import "./editor.scss";
 
-/**
- * The edit function describes the structure of your block in the context of the
- * editor. This represents what the editor will render when the block is used.
- *
- * @see https://developer.wordpress.org/block-editor/reference-guides/block-api/block-edit-save/#edit
- *
- * @return {Element} Element to render.
- */
 export default function Edit({ attributes, setAttributes }) {
-	const { crumbsSeparator = ">", separatorSpacing = 6 } = attributes;
-
-	// Get current page title and ID from the editor store
-	const { currentPostId, currentTitle } = useSelect((select) => {
+	const {
+		crumbsSeparator = ">",
+		separatorSpacing = 6,
+		parentMode = "auto",
+		parentLabel = "",
+		parentUrl = "",
+	} = attributes;
+	const blockProps = useBlockProps();
+	const { currentPostId, currentTitle, currentPostType, archiveLabel } = useSelect((select) => {
+		const editor = select("core/editor");
+		const postType = editor?.getCurrentPostType?.();
+		const isContentType = postType && !["page", "post", "wp_template", "wp_template_part"].includes(postType);
+		const type = isContentType ? select("core").getPostType(postType) : null;
 		return {
-			currentPostId: select("core/editor").getCurrentPostId(),
-			currentTitle: select("core/editor").getEditedPostAttribute("title"),
+			currentPostId: editor?.getCurrentPostId?.(),
+			currentPostType: postType,
+			currentTitle: editor?.getEditedPostAttribute?.("title"),
+			archiveLabel: type?.has_archive ? type.labels?.name : "",
 		};
 	}, []);
 
-	// Fetch the current page record from the database to get its 'ancestors' array
-	const ancestorIds = useSelect(
-		(select) => {
-			if (!currentPostId) return [];
+	// Retain existing page-ancestor preview when the data is available.
+	const ancestorIds = useSelect((select) => {
+		if (!currentPostId || currentPostType !== "page") return [];
+		return select("core").getEntityRecord("postType", "page", currentPostId)?.ancestors || [];
+	}, [currentPostId, currentPostType]);
+	const ancestorPages = useSelect((select) => {
+		if (!ancestorIds.length) return [];
+		return select("core").getEntityRecords("postType", "page", { include: ancestorIds });
+	}, [ancestorIds]);
 
-			const pageRecord = select("core").getEntityRecord(
-				"postType",
-				"page",
-				currentPostId,
-			);
-			return pageRecord ? pageRecord.ancestors : [];
-		},
-		[currentPostId],
-	);
-
-	// Fetch the actual page records for all ancestor IDs so we can get their titles
-	const ancestorPages = useSelect(
-		(select) => {
-			if (!ancestorIds || ancestorIds.length == 0) {
-				return [];
-			}
-			return select("core").getEntityRecords("postType", "page", {
-				include: ancestorIds,
-			});
-		},
-		[ancestorIds],
-	);
-
+	// The template editor does not necessarily know the frontend query.
+	const isTemplate = ["wp_template", "wp_template_part"].includes(currentPostType);
+	const previewTitle = !isTemplate && typeof currentTitle === "string" && currentTitle
+		? currentTitle
+		: __("Current Page", "dhali-breadcrumbs");
+	const url = parentUrl.trim();
+	const customComplete = parentLabel.trim() && /^(https?:\/\/[^/\s?#]+|\/(?!\/))/i.test(url) && !/[\\\x00-\x20\x7f]/.test(url);
+	const previewParent = parentMode === "none" ? "" : parentMode === "custom" && customComplete ? parentLabel.trim() : archiveLabel;
 	const separatorStyle = { margin: `0 ${separatorSpacing}px` };
-
 	const separatorElement = (
-		<span className="dhali-crumb-separator" style={separatorStyle}>
-			{crumbsSeparator}
-		</span>
+		<span className="dhali-crumb-separator" style={separatorStyle}>{crumbsSeparator}</span>
 	);
 
 	return (
 		<>
-			<div {...useBlockProps()}>
-				<InspectorControls>
-					<PanelBody
-						title={__("Breadcrumbs Settings", "dhali-breadcrumbs")}
-						initialOpen={true}
-					>
-						<TextControl
-							label="Separator"
-							value={crumbsSeparator}
-							onChange={(newSeparator) =>
-								setAttributes({ crumbsSeparator: newSeparator })
-							}
-							help="Change the separator if desired."
-						/>
-						<RangeControl
-							label="Separator Spacing (px)"
-							value={separatorSpacing}
-							onChange={(newValue) =>
-								setAttributes({ separatorSpacing: newValue })
-							}
-							min={0}
-							max={30}
-						/>
-					</PanelBody>
-				</InspectorControls>
-			</div>
-			<p {...useBlockProps()}>
-				{/* Static Home Link */}
-				<span className="dhali-ancestor-crumb">
-					<a href="#">Home</a>
-				</span>
+			<InspectorControls>
+				<PanelBody title={__("Breadcrumbs Settings", "dhali-breadcrumbs")} initialOpen={true}>
+					<TextControl
+						label={__("Separator", "dhali-breadcrumbs")}
+						value={crumbsSeparator}
+						onChange={(value) => setAttributes({ crumbsSeparator: value })}
+						help={__("Change the separator if desired.", "dhali-breadcrumbs")}
+					/>
+					<RangeControl
+						label={__("Separator Spacing (px)", "dhali-breadcrumbs")}
+						value={separatorSpacing}
+						onChange={(value) => setAttributes({ separatorSpacing: value })}
+						min={0}
+						max={30}
+					/>
+					<SelectControl
+						label={__("Parent breadcrumb", "dhali-breadcrumbs")}
+						value={parentMode}
+						options={[
+							{ label: __("Automatic (post type archive)", "dhali-breadcrumbs"), value: "auto" },
+							{ label: __("Custom parent link", "dhali-breadcrumbs"), value: "custom" },
+							{ label: __("None", "dhali-breadcrumbs"), value: "none" },
+						]}
+						onChange={(value) => setAttributes({ parentMode: value })}
+						help={__("Controls the optional parent on single pages and posts. Archives and page ancestors are unchanged.", "dhali-breadcrumbs")}
+					/>
+					{parentMode === "custom" && (
+						<>
+							<TextControl
+								label={__("Parent label", "dhali-breadcrumbs")}
+								value={parentLabel}
+								onChange={(value) => setAttributes({ parentLabel: value })}
+							/>
+							<TextControl
+								label={__("Parent URL", "dhali-breadcrumbs")}
+								value={parentUrl}
+								onChange={(value) => setAttributes({ parentUrl: value })}
+								help={__("Enter an HTTP(S) URL or root-relative path, e.g. /programs/. Incomplete or invalid settings use automatic behavior.", "dhali-breadcrumbs")}
+							/>
+						</>
+					)}
+				</PanelBody>
+			</InspectorControls>
+			<p {...blockProps}>
+				<span className="dhali-ancestor-crumb"><a href="#">{__("Home", "dhali-breadcrumbs")}</a></span>
 				{separatorElement}
-
-				{/* Map through ancestors.
-            Note: We reverse the array because WP returns ancestors
-            from closest parent up to the top level, but breadcrumbs
-            should display top-level down to closest parent!
-        */}
-				{ancestorPages &&
-					[...ancestorPages].reverse().map((page) => (
-						<span key={page.id}>
-							<span className="dhali-ancestor-crumb">
-								<a href="#">{page.title.rendered}</a>
-							</span>
-							{separatorElement}
-						</span>
-					))}
-
-				{/* Current Page Title */}
-				<span className="dhali-current-crumb">
-					{currentTitle || __("Current Page", "dhali-breadcrumbs")}
-				</span>
+				{previewParent && (
+					<>
+						<span className="dhali-ancestor-crumb"><a href="#">{previewParent}</a></span>
+						{separatorElement}
+					</>
+				)}
+				{ancestorPages && [...ancestorPages].reverse().map((page) => (
+					<span key={page.id}>
+						<span className="dhali-ancestor-crumb"><a href="#">{page.title.rendered}</a></span>
+						{separatorElement}
+					</span>
+				))}
+				<span className="dhali-current-crumb">{previewTitle}</span>
 			</p>
 		</>
 	);

@@ -36,25 +36,45 @@ $separator_html   = '<span class="dhali-crumb-separator" style="' . $separator_s
 	// Ensure we are actually on a post/page and not a generic archive
 	if ( is_singular() && $current_object_id ) {
 
-		// --- NEW CPT LOGIC: Inject Post Type Archive ---
-		$post_type = get_post_type( $current_object_id );
+		// Resolve the optional parent independently of the permalink structure.
+		$parent_mode  = $attributes['parentMode'] ?? 'auto';
+		$parent_label = '';
+		$parent_url   = '';
 
-		// If it's a Custom Post Type (not a standard page or blog post)
-		if ( $post_type !== 'page' && $post_type !== 'post' ) {
-			$post_type_obj = get_post_type_object( $post_type );
+		if ( 'custom' === $parent_mode ) {
+			$custom_label = trim( $attributes['parentLabel'] ?? '' );
+			$custom_url   = trim( $attributes['parentUrl'] ?? '' );
 
-			// If the CPT has an archive enabled, inject it before the ancestors
-			if ( $post_type_obj && $post_type_obj->has_archive ) {
-				$archive_link  = get_post_type_archive_link( $post_type );
-				$archive_title = $post_type_obj->labels->name; // Uses the Plural Label, e.g., "Programs"
+			// Accept HTTP(S) URLs and root-relative paths, not protocol-relative URLs.
+			$is_relative = 0 === strpos( $custom_url, '/' ) && 0 !== strpos( $custom_url, '//' );
+			$is_absolute = preg_match( '~^https?://~i', $custom_url ) && wp_parse_url( $custom_url, PHP_URL_HOST );
+			$is_clean    = false === strpos( $custom_url, '\\' ) && ! preg_match( '/[\x00-\x20\x7f]/', $custom_url );
 
-				if ( $archive_link ) {
-					echo '<span class="dhali-ancestor-crumb"><a href="' . esc_url( $archive_link ) . '">' . esc_html( $archive_title ) . '</a></span> ';
-					echo $separator_html . ' ';
+			if ( '' !== $custom_label && ( $is_relative || $is_absolute ) && $is_clean && esc_url( $custom_url, array( 'http', 'https' ) ) ) {
+				$parent_url   = $custom_url;
+				$parent_label = $custom_label;
+			}
+		}
+
+		// Incomplete or invalid custom settings fall back to automatic behavior.
+		if ( 'none' !== $parent_mode && ! $parent_url ) {
+			$post_type = get_post_type( $current_object_id );
+			if ( $post_type && 'page' !== $post_type && 'post' !== $post_type ) {
+				$post_type_obj = get_post_type_object( $post_type );
+				if ( $post_type_obj && $post_type_obj->has_archive ) {
+					$archive_link = get_post_type_archive_link( $post_type );
+					if ( $archive_link ) {
+						$parent_url   = $archive_link;
+						$parent_label = $post_type_obj->labels->name;
+					}
 				}
 			}
 		}
-		// ----------------------------------------------
+
+		if ( esc_url( $parent_url ) && '' !== $parent_label ) {
+			echo '<span class="dhali-ancestor-crumb"><a href="' . esc_url( $parent_url ) . '">' . esc_html( $parent_label ) . '</a></span> ';
+			echo $separator_html . ' ';
+		}
 
 		// --- NEW: TAXONOMY LOGIC ---
 		// REPLACE 'program_colonie_type' with your actual taxonomy slug from CPT UI

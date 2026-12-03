@@ -5,11 +5,11 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'apiVersion' => 3,
 		'name' => 'create-block/dhali-breadcrumbs',
-		'version' => '0.1.0',
+		'version' => '0.1.3',
 		'title' => 'Dhali Breadcrumbs',
 		'category' => 'widgets',
 		'icon' => 'ellipsis',
-		'description' => 'Example block scaffolded with Create Block tool.',
+		'description' => 'Context-aware breadcrumb navigation for pages, posts and archives.',
 		'example' => array(
 			
 		),
@@ -21,6 +21,23 @@ return array(
 			'separatorSpacing' => array(
 				'type' => 'number',
 				'default' => 6
+			),
+			'parentMode' => array(
+				'type' => 'string',
+				'enum' => array(
+					'auto',
+					'custom',
+					'none'
+				),
+				'default' => 'auto'
+			),
+			'parentLabel' => array(
+				'type' => 'string',
+				'default' => ''
+			),
+			'parentUrl' => array(
+				'type' => 'string',
+				'default' => ''
 			)
 		),
 		'supports' => array(
