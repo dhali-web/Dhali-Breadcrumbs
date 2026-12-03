@@ -11,6 +11,11 @@
  * @see https://github.com/WordPress/gutenberg/blob/trunk/docs/reference-guides/block-api/block-metadata.md#render
  */
 
+// Breadcrumbs are redundant on the front page.
+if ( is_front_page() ) {
+	return;
+}
+
 $crumbsSeparator  = ! empty( $attributes['crumbsSeparator'] ) ? $attributes['crumbsSeparator'] : '>';
 $separatorSpacing = isset( $attributes['separatorSpacing'] ) ? (int) $attributes['separatorSpacing'] : 6;
 $separator_style  = sprintf( 'margin: 0 %dpx;', $separatorSpacing );
@@ -43,8 +48,10 @@ $separator_html   = '<span class="dhali-crumb-separator" style="' . $separator_s
 				$archive_link  = get_post_type_archive_link( $post_type );
 				$archive_title = $post_type_obj->labels->name; // Uses the Plural Label, e.g., "Programs"
 
-				echo '<span class="dhali-ancestor-crumb"><a href="' . esc_url( $archive_link ) . '">' . esc_html( $archive_title ) . '</a></span> ';
-				echo $separator_html . ' ';
+				if ( $archive_link ) {
+					echo '<span class="dhali-ancestor-crumb"><a href="' . esc_url( $archive_link ) . '">' . esc_html( $archive_title ) . '</a></span> ';
+					echo $separator_html . ' ';
+				}
 			}
 		}
 		// ----------------------------------------------
@@ -63,9 +70,11 @@ $separator_html   = '<span class="dhali-crumb-separator" style="' . $separator_s
 			$term_link    = get_term_link( $primary_term );
 			$term_name    = $primary_term->name;
 
-			// Output the term as a breadcrumb link
-			echo '<span class="dhali-ancestor-crumb"><a href="' . esc_url( $term_link ) . '">' . esc_html( $term_name ) . '</a></span> ';
-			echo $separator_html . ' ';
+			// A term link can be a WP_Error. Skip it instead of breaking the page.
+			if ( ! is_wp_error( $term_link ) && $term_link ) {
+				echo '<span class="dhali-ancestor-crumb"><a href="' . esc_url( $term_link ) . '">' . esc_html( $term_name ) . '</a></span> ';
+				echo $separator_html . ' ';
+			}
 		}
 		// ---------------------------
 
@@ -91,9 +100,49 @@ $separator_html   = '<span class="dhali-crumb-separator" style="' . $separator_s
 		echo esc_html( $current_title );
 		echo '</span>';
 	} else {
-		// Fallback
+		// Resolve the main query, not a post inside an archive's Query Loop.
+		$current_title = __( 'Current Page', 'dhali-breadcrumbs' );
+
+		if ( is_post_type_archive() ) {
+			// The registered plural label, without an archive prefix.
+			$current_title = post_type_archive_title( '', false ) ?: __( 'Archives', 'dhali-breadcrumbs' );
+		} elseif ( is_category() || is_tag() || is_tax() ) {
+			$term          = get_queried_object();
+			$current_title = $term instanceof WP_Term ? $term->name : __( 'Archives', 'dhali-breadcrumbs' );
+		} elseif ( is_home() ) {
+			$posts_page_id = (int) get_option( 'page_for_posts' );
+			$current_title = ( $posts_page_id ? get_the_title( $posts_page_id ) : '' ) ?: __( 'Blog', 'dhali-breadcrumbs' );
+		} elseif ( is_author() ) {
+			$author        = get_queried_object();
+			$current_title = $author instanceof WP_User ? $author->display_name : __( 'Archives', 'dhali-breadcrumbs' );
+		} elseif ( is_date() ) {
+			// Use the main query's date, independent of the global loop post.
+			$compact_date = (string) get_query_var( 'm' );
+			$year         = (int) get_query_var( 'year' );
+			$month        = (int) get_query_var( 'monthnum' );
+			$day          = (int) get_query_var( 'day' );
+
+			if ( ! $year && strlen( $compact_date ) >= 4 ) {
+				$year  = (int) substr( $compact_date, 0, 4 );
+				$month = (int) substr( $compact_date, 4, 2 );
+				$day   = (int) substr( $compact_date, 6, 2 );
+			}
+
+			$current_title = __( 'Archives', 'dhali-breadcrumbs' );
+			if ( $year > 0 && $year <= 9999 && checkdate( $month ?: 1, $day ?: 1, $year ) ) {
+				$format        = $day ? get_option( 'date_format' ) : ( $month ? _x( 'F Y', 'monthly archives date format', 'dhali-breadcrumbs' ) : _x( 'Y', 'yearly archives date format', 'dhali-breadcrumbs' ) );
+				$current_title = wp_date( $format, gmmktime( 12, 0, 0, $month ?: 1, $day ?: 1, $year ), new DateTimeZone( 'UTC' ) );
+			}
+		} elseif ( is_search() ) {
+			$current_title = __( 'Search Results', 'dhali-breadcrumbs' );
+		} elseif ( is_404() ) {
+			$current_title = __( 'Page Not Found', 'dhali-breadcrumbs' );
+		} elseif ( is_archive() ) {
+			$current_title = __( 'Archives', 'dhali-breadcrumbs' );
+		}
+
 		echo '<span class="dhali-current-crumb">';
-		echo esc_html__( 'Current Page', 'dhali-breadcrumbs' );
+		echo esc_html( $current_title );
 		echo '</span>';
 	}
 	?>

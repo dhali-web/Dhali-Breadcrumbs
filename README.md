@@ -12,7 +12,7 @@ install it manually the normal way if you ever need to.
 ## What it does
 
 Adds a "Dhali Breadcrumbs" block (`create-block/dhali-breadcrumbs`), meant
-for a single/page template's header area. On the front end it builds a
+for a single/page or archive template's header area. On the front end it builds a
 trail in this order:
 
 1. **Home** — always first, links to the site root.
@@ -23,6 +23,14 @@ trail in this order:
 4. **Page ancestors** — for hierarchical pages/sub-pages, each parent in
    the chain.
 5. **Current page title** — plain text, not a link.
+
+On a custom post type archive, the trail is Home → the registered plural
+post type label (for example, Home → Staff). Taxonomy archives use the
+term name without a prefix. The posts index uses its assigned page title
+(or Blog), author and date archives use their respective names/dates,
+and search and 404 pages use descriptive labels. The block renders no
+markup on the front page. Existing singular trails remain unchanged.
+The Site Editor preview may still differ from the frontend on archives.
 
 Two attributes control the separator: `crumbsSeparator` (default `>`)
 and `separatorSpacing` (default `6`, in pixels).
